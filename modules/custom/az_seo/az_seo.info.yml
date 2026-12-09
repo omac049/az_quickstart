@@ -14,3 +14,4 @@ dependencies:
   - metatag:metatag_twitter_cards
   - schema_metatag:schema_metatag
   - schema_metatag:schema_organization
+  - schema_metatag:schema_web_page
