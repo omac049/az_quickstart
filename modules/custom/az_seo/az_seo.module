@@ -97,7 +97,8 @@ function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
  *
  * @return int
  *   The zero-based page number when the current route is a Views page display
- *   that uses a pager and the request asks for a page after the first one.
+ *   that splits its results into pages and the request asks for a page after
+ *   the first one.
  *   Zero otherwise.
  */
 function _az_seo_listing_page_number(): int {
@@ -118,10 +119,15 @@ function _az_seo_listing_page_number(): int {
 
   // A display either overrides the pager or inherits the default display's.
   $displays = \Drupal::config('views.view.' . $view_id)->get('display') ?? [];
-  $pager_type = $displays[$display_id]['display_options']['pager']['type']
-    ?? $displays['default']['display_options']['pager']['type']
-    ?? 'none';
-  if (in_array($pager_type, ['none', 'some'], TRUE)) {
+  $pager = $displays[$display_id]['display_options']['pager']
+    ?? $displays['default']['display_options']['pager']
+    ?? [];
+  if (in_array($pager['type'] ?? 'none', ['none', 'some'], TRUE)) {
+    return 0;
+  }
+  // Zero items per page means the listing shows everything on one page, so
+  // every "page" is a copy of the first.
+  if ((int) ($pager['options']['items_per_page'] ?? 0) < 1) {
     return 0;
   }
 
