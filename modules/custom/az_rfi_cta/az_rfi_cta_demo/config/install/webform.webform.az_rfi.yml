@@ -1,6 +1,9 @@
 langcode: en
 status: open
-dependencies: {  }
+dependencies:
+  enforced:
+    module:
+      - az_rfi_cta_demo
 weight: 0
 open: null
 close: null

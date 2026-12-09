@@ -1,2 +1,2 @@
-rfi_webforms:
-  - az_rfi
+rfi_webforms: {  }
+expire_days: 180

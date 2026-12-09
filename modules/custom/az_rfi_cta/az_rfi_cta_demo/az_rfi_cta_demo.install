@@ -1,0 +1,33 @@
+<?php
+
+/**
+ * @file
+ * Install and uninstall functions for the az_rfi_cta_demo module.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function az_rfi_cta_demo_install($is_syncing) {
+  if ($is_syncing) {
+    return;
+  }
+  $config = \Drupal::configFactory()->getEditable('az_rfi_cta.settings');
+  $webforms = $config->get('rfi_webforms') ?? [];
+  if (!in_array('az_rfi', $webforms, TRUE)) {
+    $webforms[] = 'az_rfi';
+    $config->set('rfi_webforms', $webforms)->save();
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function az_rfi_cta_demo_uninstall($is_syncing) {
+  if ($is_syncing) {
+    return;
+  }
+  $config = \Drupal::configFactory()->getEditable('az_rfi_cta.settings');
+  $webforms = array_values(array_diff($config->get('rfi_webforms') ?? [], ['az_rfi']));
+  $config->set('rfi_webforms', $webforms)->save();
+}

@@ -1,0 +1,42 @@
+az_rfi_cta.settings:
+  type: config_object
+  label: 'Quickstart RFI call to action settings'
+  mapping:
+    rfi_webforms:
+      type: sequence
+      label: 'Webforms that count as a Request for Information form'
+      sequence:
+        type: string
+        label: 'Webform ID'
+    expire_days:
+      type: integer
+      label: 'Days the browser remembers that the form was sent (0 means no limit)'
+
+block.settings.az_rfi_cta:
+  type: block_settings
+  label: 'RFI call to action block'
+  mapping:
+    rfi_heading:
+      type: label
+      label: 'Before RFI: heading'
+    rfi_text:
+      type: text
+      label: 'Before RFI: text'
+    rfi_label:
+      type: label
+      label: 'Before RFI: button label'
+    rfi_url:
+      type: string
+      label: 'Before RFI: button link'
+    apply_heading:
+      type: label
+      label: 'After RFI: heading'
+    apply_text:
+      type: text
+      label: 'After RFI: text'
+    apply_label:
+      type: label
+      label: 'After RFI: button label'
+    apply_url:
+      type: string
+      label: 'After RFI: button link'

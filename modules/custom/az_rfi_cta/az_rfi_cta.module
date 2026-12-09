@@ -28,17 +28,19 @@ function az_rfi_cta_theme($existing, $type, $theme, $path) {
 /**
  * Implements hook_preprocess_HOOK() for webform_confirmation.
  *
- * Marks the visitor as having sent the RFI form. The confirmation page is
- * built per submission, so the flag rides on drupalSettings here and the
- * browser stores it; cached pages never carry it.
+ * Marks the visitor as having sent an RFI form. The confirmation page of a
+ * listed webform tells the browser to store the flag. The page is the same
+ * for every visitor, so it can be cached like any other page.
  */
 function az_rfi_cta_preprocess_webform_confirmation(array &$variables) {
   $webform = $variables['webform'] ?? NULL;
-  $rfi_forms = \Drupal::config('az_rfi_cta.settings')->get('rfi_webforms') ?? [];
+  $config = \Drupal::config('az_rfi_cta.settings');
+  $variables['#cache']['tags'] = array_merge($variables['#cache']['tags'] ?? [], $config->getCacheTags());
+  $rfi_forms = $config->get('rfi_webforms') ?? [];
   if (!$webform || !in_array($webform->id(), $rfi_forms, TRUE)) {
     return;
   }
   $variables['#attached']['library'][] = 'az_rfi_cta/cta';
   $variables['#attached']['drupalSettings']['azRfiCta']['completed'] = TRUE;
-  $variables['#cache']['max-age'] = 0;
+  $variables['#attached']['drupalSettings']['azRfiCta']['expireDays'] = (int) $config->get('expire_days');
 }

@@ -1,0 +1,10 @@
+name: 'Quickstart RFI Call to Action Demo'
+description: 'PROTOTYPE: Adds a stand-in Request for Information webform for demonstrating the RFI call to action. Not for production sites: the form is open to anonymous visitors.'
+type: module
+core_version_requirement: ^11.3 || ^12
+package: 'The University of Arizona - Experimental'
+lifecycle: experimental
+lifecycle_link: 'https://github.com/az-digital/az_quickstart/blob/main/RELEASES.md#experimental-features'
+dependencies:
+  - az_rfi_cta:az_rfi_cta
+  - az_webform:az_webform
