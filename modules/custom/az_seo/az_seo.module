@@ -5,6 +5,8 @@
  * Contains az_seo.module.
  */
 
+use Drupal\Core\Url;
+
 /**
  * Implements hook_xmlsitemap_link_alter().
  *
@@ -20,5 +22,59 @@ function az_seo_xmlsitemap_link_alter(array &$link) {
       $link['status'] = 0;
       $link['status_override'] = 1;
     }
+  }
+}
+
+/**
+ * Implements hook_metatags_attachments_alter().
+ *
+ * Keeps og:url in step with the canonical URL, and keeps the pager position
+ * in both on paged listings.
+ *
+ * The global defaults use [current-page:url], which drops the query string,
+ * so /news?page=2 would point its canonical at /news. Google asks for each
+ * page in a paginated series to carry its own canonical URL instead.
+ *
+ * @see https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
+ */
+function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
+  $metatag_attachments['#cache']['contexts'][] = 'url.query_args:page';
+  if (empty($metatag_attachments['#attached']['html_head'])) {
+    return;
+  }
+
+  $current = Url::fromRoute('<current>', [], ['absolute' => TRUE])->toString();
+  $page = \Drupal::request()->query->get('page');
+  // Drupal pagers are zero-based: page=0 is the first page, which keeps the
+  // bare URL. Only a single positive integer is a valid pager position.
+  $paged = NULL;
+  if (is_string($page) && ctype_digit($page) && (int) $page > 0 && \Drupal::service('pager.manager')->getPager()) {
+    $paged = Url::fromRoute('<current>', [], [
+      'absolute' => TRUE,
+      'query' => ['page' => (int) $page],
+    ])->toString();
+  }
+
+  $head = &$metatag_attachments['#attached']['html_head'];
+  $canonical = NULL;
+  foreach ($head as &$attachment) {
+    if (($attachment[1] ?? '') === 'canonical_url') {
+      if ($paged && ($attachment[0]['#attributes']['href'] ?? NULL) === $current) {
+        $attachment[0]['#attributes']['href'] = $paged;
+      }
+      $canonical = $attachment[0]['#attributes']['href'] ?? NULL;
+    }
+  }
+  unset($attachment);
+
+  // og:url built from the current page should match the canonical URL, so
+  // the front page and paged listings don't announce a different address.
+  if ($canonical) {
+    foreach ($head as &$attachment) {
+      if (($attachment[1] ?? '') === 'og_url' && ($attachment[0]['#attributes']['content'] ?? NULL) === $current) {
+        $attachment[0]['#attributes']['content'] = $canonical;
+      }
+    }
+    unset($attachment);
   }
 }
