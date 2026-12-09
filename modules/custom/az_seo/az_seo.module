@@ -26,6 +26,17 @@ function az_seo_xmlsitemap_link_alter(array &$link) {
 }
 
 /**
+ * Implements hook_page_attachments().
+ *
+ * The canonical URL and og:url depend on the pager position, so every page
+ * varies by the "page" query argument. Metatag only copies html_head items
+ * from its own attachments, so the cache context has to be added here.
+ */
+function az_seo_page_attachments(array &$attachments) {
+  $attachments['#cache']['contexts'][] = 'url.query_args:page';
+}
+
+/**
  * Implements hook_metatags_attachments_alter().
  *
  * Keeps og:url in step with the canonical URL, and keeps the pager position
@@ -38,20 +49,17 @@ function az_seo_xmlsitemap_link_alter(array &$link) {
  * @see https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading
  */
 function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
-  $metatag_attachments['#cache']['contexts'][] = 'url.query_args:page';
   if (empty($metatag_attachments['#attached']['html_head'])) {
     return;
   }
 
   $current = Url::fromRoute('<current>', [], ['absolute' => TRUE])->toString();
-  $page = \Drupal::request()->query->get('page');
-  // Drupal pagers are zero-based: page=0 is the first page, which keeps the
-  // bare URL. Only a single positive integer is a valid pager position.
+  $page = _az_seo_listing_page_number();
   $paged = NULL;
-  if (is_string($page) && ctype_digit($page) && (int) $page > 0 && \Drupal::service('pager.manager')->getPager()) {
+  if ($page) {
     $paged = Url::fromRoute('<current>', [], [
       'absolute' => TRUE,
-      'query' => ['page' => (int) $page],
+      'query' => ['page' => $page],
     ])->toString();
   }
 
@@ -115,4 +123,45 @@ function _az_seo_clean_breadcrumb_schema(array &$head) {
     $attributes['content']['itemListElement'] = array_values($items);
   }
   unset($attachment, $attributes);
+}
+
+/**
+ * Gets the pager position of the current request on a paged listing page.
+ *
+ * The answer comes from the route and the view's saved configuration, never
+ * from the pager built during the request: a view served from the render
+ * cache does not run, so no pager exists then and the result would change
+ * with the state of the cache.
+ *
+ * @return int
+ *   The zero-based page number when the current route is a Views page display
+ *   that uses a pager and the request asks for a page after the first one.
+ *   Zero otherwise.
+ */
+function _az_seo_listing_page_number(): int {
+  $page = \Drupal::request()->query->get('page');
+  // Drupal pagers are zero-based: page=0 is the first page, which keeps the
+  // bare URL. Only a single positive integer is a valid pager position.
+  if (!is_string($page) || !ctype_digit($page) || strlen($page) > 9 || (int) $page < 1) {
+    return 0;
+  }
+
+  // Views page routes carry the view and display as route defaults.
+  $route = \Drupal::routeMatch()->getRouteObject();
+  $view_id = $route?->getDefault('view_id');
+  $display_id = $route?->getDefault('display_id');
+  if (!is_string($view_id) || !is_string($display_id)) {
+    return 0;
+  }
+
+  // A display either overrides the pager or inherits the default display's.
+  $displays = \Drupal::config('views.view.' . $view_id)->get('display') ?? [];
+  $pager_type = $displays[$display_id]['display_options']['pager']['type']
+    ?? $displays['default']['display_options']['pager']['type']
+    ?? 'none';
+  if (in_array($pager_type, ['none', 'some'], TRUE)) {
+    return 0;
+  }
+
+  return (int) $page;
 }
