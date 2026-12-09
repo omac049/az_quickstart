@@ -86,43 +86,48 @@ function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
     unset($attachment);
   }
 
-  _az_seo_clean_breadcrumb_schema($head);
+  _az_seo_clean_breadcrumb_schema($head, $current);
 }
 
 /**
- * Removes unlinked middle crumbs from the BreadcrumbList structured data.
+ * Removes unlinked crumbs from the BreadcrumbList structured data.
  *
  * A breadcrumb shown as plain text (for example "Events" on an event page)
  * has no URL, so Schema Metatag gives it the current page's URL. That makes
- * the middle crumb claim to be the page itself. Google requires an item URL
- * for every crumb but the last, so those crumbs are dropped and the rest are
- * renumbered. The on-screen breadcrumb is unchanged.
+ * a middle crumb claim to be the page itself. Google requires an item URL
+ * for every crumb but the last, so every crumb before the last one that
+ * points at the current page is dropped and the rest are renumbered. The
+ * on-screen breadcrumb is unchanged.
  *
  * @param array $head
  *   The html_head attachments built by Metatag.
+ * @param string $current
+ *   The absolute URL of the current page, without a query string.
  */
-function _az_seo_clean_breadcrumb_schema(array &$head) {
+function _az_seo_clean_breadcrumb_schema(array &$head, string $current) {
   foreach ($head as &$attachment) {
-    $attributes = &$attachment[0]['#attributes'];
+    $attributes = $attachment[0]['#attributes'] ?? [];
     if (empty($attributes['schema_metatag']) || ($attributes['name'] ?? '') !== 'breadcrumb') {
       continue;
     }
-    if (empty($attributes['content']['itemListElement']) || !is_array($attributes['content']['itemListElement'])) {
+    $items = $attributes['content']['itemListElement'] ?? NULL;
+    if (empty($items) || !is_array($items)) {
       continue;
     }
-    $items = array_values($attributes['content']['itemListElement']);
+    $items = array_values($items);
     $last = array_pop($items);
-    $self = $last['item'] ?? NULL;
-    $items = array_filter($items, fn ($item) => ($item['item'] ?? NULL) !== $self);
+    $items = array_filter($items, fn ($item) => ($item['item'] ?? NULL) !== $current);
     $items[] = $last;
     $position = 1;
     foreach ($items as &$item) {
-      $item['position'] = $position++;
+      if (is_array($item)) {
+        $item['position'] = $position++;
+      }
     }
     unset($item);
-    $attributes['content']['itemListElement'] = array_values($items);
+    $attachment[0]['#attributes']['content']['itemListElement'] = array_values($items);
   }
-  unset($attachment, $attributes);
+  unset($attachment);
 }
 
 /**

@@ -68,6 +68,6 @@ function az_seo_update_1021302() {
 /**
  * Ensure schema_web_page module is installed, for BreadcrumbList markup.
  */
-function az_seo_update_1021501() {
+function az_seo_update_1130801() {
   \Drupal::service('module_installer')->install(['schema_web_page']);
 }
