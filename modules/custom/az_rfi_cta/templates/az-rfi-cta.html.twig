@@ -1,0 +1,21 @@
+{#
+/**
+ * @file
+ * Request-info call to action with a post-RFI Apply version.
+ *
+ * The RFI version shows by default (and without JavaScript); az-rfi-cta.js
+ * swaps to the Apply version for visitors who have sent the RFI form.
+ */
+#}
+<div class="az-rfi-cta" data-az-rfi-cta="rfi">
+  <div data-az-rfi-state="rfi">
+    <h2 class="h4 az-rfi-cta__heading">{{ rfi_heading }}</h2>
+    {% if rfi_text %}<p>{{ rfi_text }}</p>{% endif %}
+    <a class="btn btn-red" href="{{ rfi_url }}">{{ rfi_label }}</a>
+  </div>
+  <div data-az-rfi-state="apply" hidden>
+    <h2 class="h4 az-rfi-cta__heading">{{ apply_heading }}</h2>
+    {% if apply_text %}<p>{{ apply_text }}</p>{% endif %}
+    <a class="btn btn-blue" href="{{ apply_url }}">{{ apply_label }}</a>
+  </div>
+</div>

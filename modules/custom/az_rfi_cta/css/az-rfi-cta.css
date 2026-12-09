@@ -1,0 +1,12 @@
+.az-rfi-cta {
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  border-left: 6px solid #ab0520;
+  background: #f4ede5;
+}
+.az-rfi-cta [hidden] {
+  display: none !important;
+}
+.az-rfi-cta__heading {
+  margin-top: 0;
+}

@@ -1,0 +1,10 @@
+cta:
+  js:
+    js/az-rfi-cta.js: {}
+  css:
+    component:
+      css/az-rfi-cta.css: {}
+  dependencies:
+    - core/drupal
+    - core/drupalSettings
+    - core/once

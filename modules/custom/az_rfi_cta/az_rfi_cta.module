@@ -1,0 +1,44 @@
+<?php
+
+/**
+ * @file
+ * Contains az_rfi_cta.module.
+ */
+
+/**
+ * Implements hook_theme().
+ */
+function az_rfi_cta_theme($existing, $type, $theme, $path) {
+  return [
+    'az_rfi_cta' => [
+      'variables' => [
+        'rfi_heading' => NULL,
+        'rfi_text' => NULL,
+        'rfi_label' => NULL,
+        'rfi_url' => NULL,
+        'apply_heading' => NULL,
+        'apply_text' => NULL,
+        'apply_label' => NULL,
+        'apply_url' => NULL,
+      ],
+    ],
+  ];
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for webform_confirmation.
+ *
+ * Marks the visitor as having sent the RFI form. The confirmation page is
+ * built per submission, so the flag rides on drupalSettings here and the
+ * browser stores it; cached pages never carry it.
+ */
+function az_rfi_cta_preprocess_webform_confirmation(array &$variables) {
+  $webform = $variables['webform'] ?? NULL;
+  $rfi_forms = \Drupal::config('az_rfi_cta.settings')->get('rfi_webforms') ?? [];
+  if (!$webform || !in_array($webform->id(), $rfi_forms, TRUE)) {
+    return;
+  }
+  $variables['#attached']['library'][] = 'az_rfi_cta/cta';
+  $variables['#attached']['drupalSettings']['azRfiCta']['completed'] = TRUE;
+  $variables['#cache']['max-age'] = 0;
+}
