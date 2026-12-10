@@ -63,11 +63,14 @@
     }
     const days = expireDays();
     const storedAt = parseInt(stored, 10);
-    if (days && Number.isFinite(storedAt)) {
-      if (Date.now() - storedAt > days * DAY_MS) {
-        setCompleted(false);
-        return false;
-      }
+    // A value that is not a time cannot be checked against the limit, so it
+    // counts as expired.
+    if (
+      days &&
+      (!Number.isFinite(storedAt) || Date.now() - storedAt > days * DAY_MS)
+    ) {
+      setCompleted(false);
+      return false;
     }
     return true;
   }
@@ -107,8 +110,13 @@
 
   Drupal.behaviors.azRfiCta = {
     attach() {
+      // Store the flag once per page load. Behaviors attach again whenever
+      // content is added to the page, and storing it each time would undo
+      // Drupal.azRfiCta.reset() on the confirmation page.
       if (drupalSettings.azRfiCta && drupalSettings.azRfiCta.completed) {
-        setCompleted(true);
+        once('az-rfi-cta-completed', 'html').forEach(() => {
+          setCompleted(true);
+        });
       }
       refresh();
     },
