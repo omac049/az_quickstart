@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Url;
+use Drupal\node\NodeInterface;
 
 /**
  * Implements hook_xmlsitemap_link_alter().
@@ -77,14 +78,31 @@ function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
 
   // og:url built from the current page should match the canonical URL, so
   // the front page and paged listings don't announce a different address.
+  // On a node page og:url may instead be the node's own URL, which is built
+  // in the node's language: on /es/ the front page node still gives /home.
   if ($canonical) {
+    $page_urls = array_filter([$current, _az_seo_route_node_url()]);
     foreach ($head as &$attachment) {
-      if (($attachment[1] ?? '') === 'og_url' && ($attachment[0]['#attributes']['content'] ?? NULL) === $current) {
+      if (($attachment[1] ?? '') === 'og_url' && in_array($attachment[0]['#attributes']['content'] ?? NULL, $page_urls, TRUE)) {
         $attachment[0]['#attributes']['content'] = $canonical;
       }
     }
     unset($attachment);
   }
+}
+
+/**
+ * Gets the absolute URL of the node shown by the current route.
+ *
+ * @return string|null
+ *   The node's canonical URL, or NULL when the route shows no node.
+ */
+function _az_seo_route_node_url(): ?string {
+  $node = \Drupal::routeMatch()->getParameter('node');
+  if (!$node instanceof NodeInterface) {
+    return NULL;
+  }
+  return $node->toUrl('canonical', ['absolute' => TRUE])->toString();
 }
 
 /**
@@ -102,7 +120,10 @@ function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
  *   Zero otherwise.
  */
 function _az_seo_listing_page_number(): int {
-  $page = \Drupal::request()->query->get('page');
+  // InputBag::get() throws a "400 Bad Request" exception when the value is
+  // an array, as in ?page[]=1, so read the raw value instead. An array is
+  // never a valid pager position.
+  $page = \Drupal::request()->query->all()['page'] ?? NULL;
   // Drupal pagers are zero-based: page=0 is the first page, which keeps the
   // bare URL. Only a single positive integer is a valid pager position.
   if (!is_string($page) || !ctype_digit($page) || strlen($page) > 9 || (int) $page < 1) {
