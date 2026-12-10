@@ -85,7 +85,7 @@ function az_seo_update_1130801() {
     }
   }
   if (!$updated) {
-    return t('The global canonical URL and og:url were customized; left as they are.');
+    return t('The global canonical URL and og:url do not hold the shipped [site:url]; left as they are.');
   }
   $config->save();
   return t('Set @tags to [current-page:url] in the global metatag defaults.', [
