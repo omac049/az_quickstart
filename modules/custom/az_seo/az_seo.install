@@ -94,8 +94,34 @@ function az_seo_update_1130801() {
 }
 
 /**
- * Ensure schema_web_page module is installed, for BreadcrumbList markup.
+ * Install schema_web_page and turn on the BreadcrumbList structured data.
+ *
+ * The WebPage type and the breadcrumb are added to the global metatag
+ * defaults only where they are not set yet, so a site's own setting is kept.
  */
 function az_seo_update_1130802() {
   \Drupal::service('module_installer')->install(['schema_web_page']);
+
+  $config = \Drupal::configFactory()->getEditable('metatag.metatag_defaults.global');
+  if ($config->isNew()) {
+    return t('Installed schema_web_page. No global metatag defaults found.');
+  }
+  $defaults = [
+    'schema_web_page_breadcrumb' => 'Yes',
+    'schema_web_page_type' => 'WebPage',
+  ];
+  $added = [];
+  foreach ($defaults as $tag => $value) {
+    if ($config->get('tags.' . $tag) === NULL) {
+      $config->set('tags.' . $tag, $value);
+      $added[] = $tag;
+    }
+  }
+  if (!$added) {
+    return t('Installed schema_web_page. The WebPage defaults were already set.');
+  }
+  $config->save();
+  return t('Installed schema_web_page and set @tags in the global metatag defaults.', [
+    '@tags' => implode(', ', $added),
+  ]);
 }

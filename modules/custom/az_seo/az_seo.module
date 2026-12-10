@@ -31,10 +31,12 @@ function az_seo_xmlsitemap_link_alter(array &$link) {
  *
  * The canonical URL and og:url depend on the pager position, so every page
  * varies by the "page" query argument. Metatag only copies html_head items
- * from its own attachments, so the cache context has to be added here.
+ * from its own attachments, so the cache metadata has to be added here.
  */
 function az_seo_page_attachments(array &$attachments) {
   $attachments['#cache']['contexts'][] = 'url.query_args:page';
+  // The BreadcrumbList structured data depends on Easy Breadcrumb's settings.
+  $attachments['#cache']['tags'][] = 'config:easy_breadcrumb.settings';
 }
 
 /**
@@ -98,9 +100,12 @@ function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
  *
  * A breadcrumb shown as plain text (for example "Events" on an event page)
  * has no URL, so Schema Metatag gives it the current page's URL. That makes
- * a middle crumb claim to be the page itself. Google requires an item URL
- * for every crumb but the last, so every crumb before the last one that
- * points at the current page is dropped and the rest are renumbered. The
+ * the crumb claim to be the page itself. Google requires an item URL for
+ * every crumb but the last, so every crumb that points at the current page is
+ * dropped and the rest are renumbered. The last crumb is kept only when it is
+ * the page's own title crumb, which Easy Breadcrumb adds unless its "include
+ * title segment" setting is off. A list with fewer than two crumbs, as on the
+ * front page, and the list on error pages are left out entirely. The
  * on-screen breadcrumb is unchanged.
  *
  * @param array $head
@@ -109,19 +114,28 @@ function az_seo_metatags_attachments_alter(array &$metatag_attachments) {
  *   The absolute URL of the current page, without a query string.
  */
 function _az_seo_clean_breadcrumb_schema(array &$head, string $current) {
-  foreach ($head as &$attachment) {
+  $keep_title_crumb = !\Drupal::moduleHandler()->moduleExists('easy_breadcrumb')
+    || \Drupal::config('easy_breadcrumb.settings')->get('include_title_segment');
+  $error_page = _az_seo_is_error_page();
+
+  foreach ($head as $key => $attachment) {
     $attributes = $attachment[0]['#attributes'] ?? [];
     if (empty($attributes['schema_metatag']) || ($attributes['name'] ?? '') !== 'breadcrumb') {
       continue;
     }
     $items = $attributes['content']['itemListElement'] ?? NULL;
-    if (empty($items) || !is_array($items)) {
+    if ($error_page || empty($items) || !is_array($items)) {
+      unset($head[$key]);
       continue;
     }
     $items = array_values($items);
-    $last = array_pop($items);
-    $items = array_filter($items, fn ($item) => ($item['item'] ?? NULL) !== $current);
-    $items[] = $last;
+    $last_index = array_key_last($items);
+    $items = array_filter($items, fn ($item, $index) => ($item['item'] ?? NULL) !== $current
+      || ($keep_title_crumb && $index === $last_index), ARRAY_FILTER_USE_BOTH);
+    if (count($items) < 2) {
+      unset($head[$key]);
+      continue;
+    }
     $position = 1;
     foreach ($items as &$item) {
       if (is_array($item)) {
@@ -129,9 +143,20 @@ function _az_seo_clean_breadcrumb_schema(array &$head, string $current) {
       }
     }
     unset($item);
-    $attachment[0]['#attributes']['content']['itemListElement'] = array_values($items);
+    $head[$key][0]['#attributes']['content']['itemListElement'] = array_values($items);
   }
-  unset($attachment);
+}
+
+/**
+ * Checks whether the current page is a 401, 403 or 404 error page.
+ *
+ * @return bool
+ *   TRUE on an error page.
+ */
+function _az_seo_is_error_page(): bool {
+  $route_name = \Drupal::routeMatch()->getRouteName();
+  return in_array($route_name, ['system.401', 'system.403', 'system.404'], TRUE)
+    || \Drupal::request()->attributes->has('exception');
 }
 
 /**

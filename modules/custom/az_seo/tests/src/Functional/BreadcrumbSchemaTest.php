@@ -33,6 +33,7 @@ class BreadcrumbSchemaTest extends BrowserTestBase {
    */
   protected static $modules = [
     'az_flexible_page',
+    'az_news',
     'az_seo',
   ];
 
@@ -82,6 +83,83 @@ class BreadcrumbSchemaTest extends BrowserTestBase {
     $this->assertSame($page_url, $items[1]['item']);
     // Only the last crumb may point at the page itself.
     $this->assertNotSame($page_url, $items[0]['item']);
+  }
+
+  /**
+   * Tests pages that get no BreadcrumbList, and the title segment setting.
+   */
+  public function testBreadcrumbEdgeCases(): void {
+    $this->createNode([
+      'type' => 'az_flexible_page',
+      'title' => 'Section parent',
+      'path' => ['alias' => '/schema-top', 'pathauto' => FALSE],
+    ]);
+    // No page exists at /schema-top/section, so that crumb is plain text.
+    $page = $this->createNode([
+      'type' => 'az_flexible_page',
+      'title' => 'Deep page',
+      'path' => ['alias' => '/schema-top/section/deep', 'pathauto' => FALSE],
+    ]);
+    $home = $this->createNode([
+      'type' => 'az_flexible_page',
+      'title' => 'Home',
+    ]);
+    $this->config('system.site')->set('page.front', '/node/' . $home->id())->save();
+
+    // The front page has a one-crumb trail, so it gets no breadcrumb data,
+    // not even an empty list.
+    $this->drupalGet('<front>');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertNoBreadcrumbData('Front page');
+
+    // Error pages get no breadcrumb data.
+    $this->drupalGet('schema-does-not-exist');
+    $this->assertSession()->statusCodeEquals(404);
+    $this->assertNoBreadcrumbData('404 page');
+    $this->drupalGet('admin');
+    $this->assertSession()->statusCodeEquals(403);
+    $this->assertNoBreadcrumbData('403 page');
+
+    // With the title segment on, the page itself is the last crumb.
+    $this->drupalGet($page->toUrl());
+    $items = $this->getBreadcrumbItems();
+    $this->assertSame(['Home', 'Section parent', 'Deep page'], array_map('strval', array_column($items, 'name')));
+
+    // With the title segment off, the plain-text section crumb would be last
+    // and would point at the page itself, so it is left out too.
+    $this->config('easy_breadcrumb.settings')->set('include_title_segment', FALSE)->save();
+    $this->drupalGet($page->toUrl());
+    $items = $this->getBreadcrumbItems();
+    $this->assertSame(['Home', 'Section parent'], array_map('strval', array_column($items, 'name')));
+    $this->assertSame([1, 2], array_column($items, 'position'));
+    $this->assertSame($this->buildUrl('schema-top'), $items[1]['item']);
+
+    // A listing then has only the Home crumb left, so it gets no list.
+    $this->drupalGet('news');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertNoBreadcrumbData('News listing with the title segment off');
+
+    // Turning the setting back on brings the list back.
+    $this->config('easy_breadcrumb.settings')->set('include_title_segment', TRUE)->save();
+    $this->drupalGet('news');
+    $this->assertSame(['Home', 'News'], array_map('strval', array_column($this->getBreadcrumbItems(), 'name')));
+  }
+
+  /**
+   * Asserts that the page has no breadcrumb structured data at all.
+   *
+   * @param string $label
+   *   A label for the page, used in assertion messages.
+   */
+  protected function assertNoBreadcrumbData(string $label): void {
+    foreach ($this->xpath('//script[@type="application/ld+json"]') as $script) {
+      $data = json_decode($script->getHtml(), TRUE);
+      $this->assertIsArray($data, "$label: the JSON-LD is valid JSON.");
+      $this->assertNull($this->findBreadcrumbList($data), "$label has no BreadcrumbList.");
+      foreach ($data['@graph'] ?? [$data] as $node) {
+        $this->assertArrayNotHasKey('breadcrumb', $node, "$label has no breadcrumb key.");
+      }
+    }
   }
 
   /**
