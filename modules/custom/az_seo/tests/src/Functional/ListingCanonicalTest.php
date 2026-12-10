@@ -3,6 +3,8 @@
 namespace Drupal\Tests\az_seo\Functional;
 
 use Drupal\Core\Cache\Cache;
+use Drupal\Core\Url;
+use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\Tests\BrowserTestBase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -119,6 +121,61 @@ class ListingCanonicalTest extends BrowserTestBase {
     ]);
     $expected = $node->toUrl('canonical', ['absolute' => TRUE])->toString();
     $this->assertCanonical($node->toUrl()->getInternalPath(), ['page' => 3], $expected);
+  }
+
+  /**
+   * Tests a page argument that is an array instead of a number.
+   *
+   * Reading such an argument the wrong way makes Drupal answer with
+   * "400 Bad Request", so pages away from listings must still load with
+   * their usual canonical URL.
+   */
+  public function testArrayPageArgument(): void {
+    $home = $this->createNode([
+      'type' => 'az_flexible_page',
+      'title' => 'Home',
+    ]);
+    $this->config('system.site')->set('page.front', '/node/' . $home->id())->save();
+    $node = $this->createNode([
+      'type' => 'az_flexible_page',
+      'title' => 'A page',
+    ]);
+    $front = Url::fromRoute('<front>', [], ['absolute' => TRUE])->toString();
+    $node_url = $node->toUrl('canonical', ['absolute' => TRUE])->toString();
+
+    $this->assertCanonical('<front>', [], $front);
+    $this->assertCanonical('<front>', ['page' => [1]], $front);
+    $this->assertCanonical($node->toUrl()->getInternalPath(), ['page' => [1]], $node_url);
+    // Views listings answer such a URL with "400 Bad Request" on their own,
+    // before any of this module's code runs, so they are not checked here.
+  }
+
+  /**
+   * Tests that og:url matches the canonical URL on a translated front page.
+   *
+   * The front page node is not translated, so on /es/ its own URL is the
+   * English one, which differs from both the current URL and the canonical.
+   */
+  public function testTranslatedFrontPage(): void {
+    $this->container->get('module_installer')->install(['language']);
+    ConfigurableLanguage::createFromLangcode('es')->save();
+    $this->rebuildContainer();
+    $node = $this->createNode([
+      'type' => 'az_flexible_page',
+      'title' => 'Home',
+      'path' => ['alias' => '/home', 'pathauto' => FALSE],
+    ]);
+    $this->config('system.site')->set('page.front', '/node/' . $node->id())->save();
+
+    foreach (['<front>', 'es'] as $path) {
+      $this->drupalGet($path);
+      $this->assertSession()->statusCodeEquals(200);
+      $canonical = $this->xpath('//head/link[@rel="canonical"]');
+      $og_url = $this->xpath('//head/meta[@property="og:url"]');
+      $this->assertCount(1, $canonical, "$path has one canonical link.");
+      $this->assertCount(1, $og_url, "$path has one og:url tag.");
+      $this->assertSame($canonical[0]->getAttribute('href'), $og_url[0]->getAttribute('content'), "$path og:url matches the canonical URL.");
+    }
   }
 
   /**
